@@ -1,45 +1,129 @@
-import { promises as fs } from "fs";
-import path from "path";
 import crypto from "crypto";
+import { createClient } from "@supabase/supabase-js";
+import { env } from "../config/env";
 
-const UPLOAD_DIR = path.join(__dirname, "..", "data", "uploads");
-const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp"]);
-const ALLOWED_EXT = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const ALLOWED_MIME = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+]);
+
+const ALLOWED_EXT = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+]);
+
+function getSupabaseStorage() {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
+    throw new Error("Supabase Storage is not configured.");
+  }
+
+  if (!env.SUPABASE_STORAGE_BUCKET) {
+    throw new Error("SUPABASE_STORAGE_BUCKET is not configured.");
+  }
+
+  const supabase = createClient(
+    env.SUPABASE_URL,
+    env.SUPABASE_SECRET_KEY,
+    {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    }
+  );
+
+  return supabase.storage.from(env.SUPABASE_STORAGE_BUCKET);
+}
 
 export interface StoredFile {
-  proofReference: string; // opaque reference stored in PAYMENTS.proofReference
+  proofReference: string;
+}
+
+function validateFile(file: {
+  mimetype: string;
+  originalname: string;
+}) {
+  const ext = pathExtension(file.originalname);
+
+  if (!ALLOWED_MIME.has(file.mimetype) || !ALLOWED_EXT.has(ext)) {
+    throw new Error("Unsupported file type. Use PNG, JPG, or WEBP.");
+  }
+
+  return ext;
+}
+
+function pathExtension(filename: string): string {
+  const lastDot = filename.lastIndexOf(".");
+
+  if (lastDot === -1) {
+    return "";
+  }
+
+  return filename.slice(lastDot).toLowerCase();
 }
 
 /**
- * Storage abstraction: swap this implementation for S3/Cloud Storage/etc in
- * production without touching payment submission logic. Files are written
- * outside any publicly-served static directory and are only ever served
- * back through an authenticated Admin-only route (see routes/admin.ts).
+ * Stores payment proof in Supabase Storage.
+ *
+ * The bucket is private. Only the backend uses the Supabase
+ * secret key to upload/read these files.
  */
 export async function storePaymentProof(file: {
   buffer: Buffer;
   mimetype: string;
   originalname: string;
 }): Promise<StoredFile> {
-  const ext = path.extname(file.originalname).toLowerCase();
-  if (!ALLOWED_MIME.has(file.mimetype) || !ALLOWED_EXT.has(ext)) {
-    throw new Error("Unsupported file type. Use PNG, JPG, or WEBP.");
-  }
-  await fs.mkdir(UPLOAD_DIR, { recursive: true });
+  const ext = validateFile(file);
+
   const safeName = `${crypto.randomBytes(16).toString("hex")}${ext}`;
-  const fullPath = path.join(UPLOAD_DIR, safeName);
-  // Path stays within UPLOAD_DIR by construction (safeName is fully generated,
-  // never derived from user input) — this prevents path traversal.
-  await fs.writeFile(fullPath, file.buffer);
-  return { proofReference: safeName };
+
+  const storage = getSupabaseStorage();
+
+  const { error } = await storage.upload(safeName, file.buffer, {
+    contentType: file.mimetype,
+    upsert: false,
+  });
+
+  if (error) {
+    throw new Error(`Could not store payment proof: ${error.message}`);
+  }
+
+  return {
+    proofReference: safeName,
+  };
 }
 
-export async function readPaymentProof(proofReference: string): Promise<Buffer | null> {
-  // Reject anything that isn't a bare filename we generated ourselves.
-  if (!/^[a-f0-9]{32}\.(png|jpe?g|webp)$/i.test(proofReference)) return null;
-  const fullPath = path.join(UPLOAD_DIR, proofReference);
+/**
+ * Reads a payment proof from private Supabase Storage.
+ */
+export async function readPaymentProof(
+  proofReference: string
+): Promise<Buffer | null> {
+  if (
+    !/^[a-f0-9]{32}\.(png|jpe?g|webp)$/i.test(
+      proofReference
+    )
+  ) {
+    return null;
+  }
+
   try {
-    return await fs.readFile(fullPath);
+    const storage = getSupabaseStorage();
+
+    const { data, error } = await storage.download(
+      proofReference
+    );
+
+    if (error || !data) {
+      return null;
+    }
+
+    const arrayBuffer = await data.arrayBuffer();
+
+    return Buffer.from(arrayBuffer);
   } catch {
     return null;
   }

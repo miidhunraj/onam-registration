@@ -1,5 +1,6 @@
+import PaymentProofViewer from "../../components/PaymentProofViewer";
 import { useEffect, useState } from "react";
-import { fetchAdminPayments, approvePayment, rejectPayment, PaymentRow, paymentProofUrl } from "../../services/adminApi";
+import { fetchAdminPayments, approvePayment, rejectPayment, PaymentRow } from "../../services/adminApi";
 import { formatPaise } from "../../types";
 import { ApiError } from "../../api/client";
 import { Spinner, StatusBadge } from "../../components/ui";
@@ -107,14 +108,7 @@ export default function AdminPaymentsPage() {
               </div>
             </div>
             {p.proofReference && (
-              <a
-                href={paymentProofUrl(p.paymentId)}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs text-[var(--color-kerala-green)] underline mb-4 inline-block"
-              >
-                View payment proof
-              </a>
+              <PaymentProofViewer paymentId={p.paymentId} />
             )}
 
             {rejectingId === p.paymentId ? (
