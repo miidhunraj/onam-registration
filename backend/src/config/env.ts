@@ -12,7 +12,7 @@ export const env = {
   NODE_ENV: process.env.NODE_ENV ?? "development",
   PORT: Number(process.env.PORT ?? 4000),
   FRONTEND_URL: process.env.FRONTEND_URL ?? "http://localhost:5173",
-  SESSION_SECRET: required("SESSION_SECRET", "dev-insecure-secret-change-me"),
+  SESSION_SECRET: required("SESSION_SECRET"),
   STORAGE_DRIVER: (process.env.STORAGE_DRIVER as "local" | "google" | "supabase") ?? "local",
   GOOGLE_SHEET_ID: process.env.GOOGLE_SHEET_ID ?? "",
   GOOGLE_CLIENT_EMAIL: process.env.GOOGLE_CLIENT_EMAIL ?? "",

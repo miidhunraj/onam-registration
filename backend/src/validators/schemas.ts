@@ -5,7 +5,10 @@ export const registerSchema = z.object({
   collegeId: z.string().trim().min(1).max(50),
   department: z.string().trim().min(1).max(100),
   year: z.string().trim().min(1).max(20),
-  phone: z.string().trim().regex(/^[0-9+\-\s]{7,15}$/, "Enter a valid phone number."),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[0-9+\-\s]{7,15}$/, "Enter a valid phone number."),
   email: z.string().trim().email(),
 });
 
@@ -22,7 +25,9 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
-export const approvePaymentParamsSchema = z.object({ id: z.string().min(1) });
+export const approvePaymentParamsSchema = z.object({
+  id: z.string().min(1),
+});
 
 export const rejectPaymentSchema = z.object({
   reason: z.string().trim().min(3).max(300),
@@ -38,6 +43,7 @@ export const createAdminSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email(),
   role: z.enum(["ADMIN", "SUPER_ADMIN"]),
+  password: z.string().min(1).max(200).optional(),
 });
 
 export const updateAdminSchema = z.object({

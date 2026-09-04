@@ -1,49 +1,87 @@
-import { Request, Response, NextFunction } from "express";
+import { NextFunction, Request, Response } from "express";
 import { readSession, getAdminById } from "../auth/authService";
-import { env } from "../config/env";
 import { Role } from "../types/domain";
+import { AppError } from "./errorHandler";
+import { env } from "../config/env";
 
 export interface AuthedRequest extends Request {
-  admin?: { adminId: string; name: string; email: string; role: Role };
+  admin?: {
+    adminId: string;
+    name: string;
+    email: string;
+    role: Role;
+  };
 }
 
 /**
- * Populates req.admin if a valid session cookie is present. Does not reject
- * the request — use requireAuth/requireRole for that. Kept separate so
- * public routes can optionally know "is someone logged in" without forcing it.
+ * Populates req.admin if a valid session cookie is present.
+ * Does not reject unauthenticated requests by itself.
  */
-export async function attachAdmin(req: AuthedRequest, _res: Response, next: NextFunction) {
-  const sessionId = req.cookies?.[env.COOKIE_NAME];
-  const session = readSession(sessionId);
-  if (session) {
-    const admin = await getAdminById(session.adminId);
-    if (admin && admin.active) {
-      req.admin = { adminId: admin.adminId, name: admin.name, email: admin.email, role: admin.role };
+export async function attachAdmin(
+  req: AuthedRequest,
+  _res: Response,
+  next: NextFunction
+) {
+  try {
+    const sessionId = req.cookies?.[env.COOKIE_NAME];
+
+    if (!sessionId) {
+      return next();
     }
+
+    const session = await readSession(sessionId);
+
+    if (!session) {
+      return next();
+    }
+
+    const admin = await getAdminById(session.adminId);
+
+    if (admin && admin.active) {
+      req.admin = {
+        adminId: admin.adminId,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role,
+      };
+    }
+
+    return next();
+  } catch (error) {
+    return next(error);
   }
-  next();
 }
 
-export function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
+export function requireAuth(
+  req: AuthedRequest,
+  _res: Response,
+  next: NextFunction
+) {
   if (!req.admin) {
-    return res.status(401).json({ error: "Authentication required." });
+    return next(new AppError("Authentication required.", 401));
   }
-  next();
+
+  return next();
 }
 
 /**
  * requireRole("ADMIN", "SUPER_ADMIN") allows either role.
  * requireRole("SUPER_ADMIN") allows only SUPER_ADMIN.
- * This is the ONLY place role checks happen — never trust frontend state.
  */
 export function requireRole(...roles: Role[]) {
-  return (req: AuthedRequest, res: Response, next: NextFunction) => {
+  return (
+    req: AuthedRequest,
+    _res: Response,
+    next: NextFunction
+  ) => {
     if (!req.admin) {
-      return res.status(401).json({ error: "Authentication required." });
+      return next(new AppError("Authentication required.", 401));
     }
+
     if (!roles.includes(req.admin.role)) {
-      return res.status(403).json({ error: "You are not authorized to perform this action." });
+      return next(new AppError("Insufficient permissions.", 403));
     }
-    next();
+
+    return next();
   };
 }
