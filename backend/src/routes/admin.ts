@@ -5,6 +5,8 @@ import { Tables } from "../repositories/tables";
 import { getCurrentEvent } from "../services/eventService";
 import { getDashboardStats, exportRegistrationsCsv, exportPaymentsCsv, exportTicketsCsv, exportCheckInsCsv } from "../services/reportService";
 import { approvePayment, rejectPayment } from "../services/paymentApprovalService";
+import { ensureStatusToken } from "../services/registrationService";
+import { env } from "../config/env";
 import { validateAndCheckIn, cancelTicket } from "../services/checkInService";
 import { listAssignedScanners, touchScannerHeartbeat } from "../services/scannerService";
 import { readPaymentProof } from "../services/fileStorageService";
@@ -35,6 +37,20 @@ router.get(
       attendee: attendees.find((a) => a.attendeeId === r.attendeeId) ?? null,
     }));
     res.json({ registrations: rows });
+  })
+);
+
+router.post(
+  "/registrations/:id/status-link",
+  asyncHandler(async (req, res) => {
+    const registration = await Tables.registrations.findOne((r) => r.registrationId === req.params.id);
+    if (!registration) throw new AppError("Registration not found.", 404);
+    const event = await getCurrentEvent();
+    if (registration.eventId !== event.eventId) throw new AppError("Registration does not belong to the active event.", 409);
+
+    const token = await ensureStatusToken(registration);
+    const baseUrl = env.FRONTEND_URL.replace(/\/$/, "");
+    res.json({ statusUrl: `${baseUrl}/status/${encodeURIComponent(token)}` });
   })
 );
 

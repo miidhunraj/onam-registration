@@ -60,6 +60,10 @@ export async function fetchAdminRegistrations(): Promise<{ registrations: Regist
   return api.get("/admin/registrations");
 }
 
+export async function getAdminStatusLink(registrationId: string): Promise<{ statusUrl: string }> {
+  return api.post(`/admin/registrations/${encodeURIComponent(registrationId)}/status-link`);
+}
+
 export interface TicketRow {
   ticketId: string;
   ticketNumber: string;

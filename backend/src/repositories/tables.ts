@@ -1,6 +1,7 @@
-import { env } from "../config/env";
+﻿import { env } from "../config/env";
 import { LocalJsonTableStore } from "./localJsonTableStore";
 import { GoogleSheetsTableStore } from "./googleSheetsTableStore";
+import { SupabaseTableStore } from "./supabaseTableStore";
 import { TableStore } from "./tableStore";
 import {
   EventRecord,
@@ -20,13 +21,17 @@ import {
 } from "../types/domain";
 
 function makeStore<T extends Record<string, any>>(tableName: string): TableStore<T> {
+  if (env.STORAGE_DRIVER === "supabase") {
+    return new SupabaseTableStore<T>(tableName);
+  }
+
   if (env.STORAGE_DRIVER === "google") {
     return new GoogleSheetsTableStore<T>(tableName);
   }
+
   return new LocalJsonTableStore<T>(tableName);
 }
 
-// One singleton store per "sheet tab" for the process lifetime.
 export const Tables = {
   events: makeStore<EventRecord>("EVENTS"),
   attendees: makeStore<AttendeeRecord>("ATTENDEES"),

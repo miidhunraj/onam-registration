@@ -82,6 +82,8 @@ export interface RegistrationRecord {
   attendeeId: string;
   status: RegistrationStatus;
   secureStatusTokenHash: string;
+  /** Encrypted status token for authorized admin link recovery; never expose directly. */
+  secureStatusTokenEncrypted?: string;
   createdAt: string;
   updatedAt: string;
 }

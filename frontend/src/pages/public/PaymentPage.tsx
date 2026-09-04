@@ -23,9 +23,11 @@ export default function PaymentPage() {
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [proof, setProof] = useState<File | null>(null);
   const [copied, setCopied] = useState(false);
+  const [statusCopied, setStatusCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const statusUrl = state.statusToken ? `${window.location.origin}/status/${encodeURIComponent(state.statusToken)}` : "";
 
   useEffect(() => {
     Promise.all([fetchCurrentEvent(), fetchEventContent()]).then(([e, c]) => {
@@ -45,6 +47,26 @@ export default function PaymentPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     });
+  }
+
+  async function copyStatusLink() {
+    if (!statusUrl) return;
+    try {
+      await navigator.clipboard.writeText(statusUrl);
+      setStatusCopied(true);
+      setTimeout(() => setStatusCopied(false), 1800);
+    } catch {}
+  }
+
+  async function shareStatusLink() {
+    if (!statusUrl) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "ONAM 2026 registration status", text: `Check your ONAM 2026 registration status: ${statusUrl}`, url: statusUrl });
+        return;
+      } catch {}
+    }
+    await copyStatusLink();
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -80,12 +102,16 @@ export default function PaymentPage() {
           link to check progress at any time.
         </p>
         {state.statusToken && (
-          <Link
-            to={`/status/${state.statusToken}`}
-            className="inline-flex items-center justify-center rounded-full bg-[var(--color-kerala-green)] text-[var(--color-paper)] px-7 py-3.5 text-base font-medium hover:bg-[var(--color-leaf)]"
-          >
-            View my status
-          </Link>
+          <div className="rounded-2xl border border-[var(--color-kerala-green)]/15 bg-white p-5 text-left">
+            <p className="text-sm font-medium text-[var(--color-kerala-green)] mb-2">Your private status link</p>
+            <p className="text-xs text-black/45 break-all mb-4">{statusUrl}</p>
+            <div className="flex flex-wrap gap-2">
+              <Link to={`/status/${state.statusToken}`} className="inline-flex items-center justify-center rounded-full bg-[var(--color-kerala-green)] text-[var(--color-paper)] px-5 py-2.5 text-sm font-medium">View my status</Link>
+              <button type="button" onClick={copyStatusLink} className="rounded-full border border-black/15 px-5 py-2.5 text-sm font-medium">{statusCopied ? "Copied" : "Copy link"}</button>
+              <button type="button" onClick={shareStatusLink} className="rounded-full border border-black/15 px-5 py-2.5 text-sm font-medium">Share link</button>
+            </div>
+            <p className="text-xs text-black/40 mt-3">Keep this link safe. You can share it with the event organizers if you lose it.</p>
+          </div>
         )}
       </div>
     );

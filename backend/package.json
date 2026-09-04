@@ -9,9 +9,12 @@
     "start": "node dist/server.js",
     "seed": "tsx src/utils/seed.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migrate:supabase": "tsx src/utils/migrateGoogleToSupabase.ts",
+    "verify:supabase": "tsx src/utils/verifySupabase.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.115.0",
     "argon2": "^0.41.1",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",

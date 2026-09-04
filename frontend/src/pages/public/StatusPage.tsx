@@ -26,6 +26,8 @@ export default function StatusPage() {
   const [status, setStatus] = useState<StatusView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [shared, setShared] = useState(false);
 
   useEffect(() => {
     if (!secureToken) return;
@@ -74,11 +76,53 @@ export default function StatusPage() {
   }
 
   const currentIdx = stepOrder.indexOf(status.state);
+  const statusUrl = window.location.href;
+
+  async function copyStatusLink() {
+    try {
+      await navigator.clipboard.writeText(statusUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  }
+
+  async function shareStatusLink() {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "ONAM 2026 registration status", text: `Check your ONAM 2026 registration status: ${statusUrl}`, url: statusUrl });
+        setShared(true);
+        setTimeout(() => setShared(false), 1800);
+        return;
+      } catch {}
+    }
+    await copyStatusLink();
+  }
 
   return (
     <div className="mx-auto max-w-lg px-5 sm:px-8 py-16">
       <p className="text-sm text-black/45 mb-1">Registration number</p>
       <h1 className="font-display text-3xl text-[var(--color-kerala-green)] mb-10">{status.registrationNumber}</h1>
+
+      <div className="rounded-2xl border border-[var(--color-kerala-green)]/15 bg-white p-5 mb-8">
+        <p className="text-sm font-medium text-[var(--color-kerala-green)] mb-2">Your private status link</p>
+        <p className="text-xs text-black/45 break-all mb-4">{statusUrl}</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={copyStatusLink}
+            className="rounded-full bg-[var(--color-kerala-green)] text-[var(--color-paper)] px-5 py-2.5 text-sm font-medium"
+          >
+            {copied ? "Copied" : "Copy link"}
+          </button>
+          <button type="button" onClick={shareStatusLink} className="rounded-full border border-black/15 px-5 py-2.5 text-sm font-medium">
+            {shared ? "Shared" : "Share link"}
+          </button>
+          <a href={statusUrl} target="_blank" rel="noreferrer" className="rounded-full border border-black/15 px-5 py-2.5 text-sm font-medium">
+            Open in new tab
+          </a>
+        </div>
+        <p className="text-xs text-black/40 mt-3">Keep this link safe. You do not need an account to check your status.</p>
+      </div>
 
       <ol className="space-y-0 mb-10">
         {STEPS.map((step) => {

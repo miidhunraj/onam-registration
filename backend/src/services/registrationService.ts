@@ -1,7 +1,7 @@
 import { Tables } from "../repositories/tables";
 import { AttendeeRecord, RegistrationRecord } from "../types/domain";
 import { AppError } from "../middleware/errorHandler";
-import { generateId, generateRegistrationNumber, generateSecureCredential, sha256 } from "../utils/crypto";
+import { generateId, generateRegistrationNumber, generateSecureCredential, sha256, encryptStatusToken, decryptStatusToken } from "../utils/crypto";
 import { withLock } from "../locks/mutex";
 import { getCurrentEvent } from "./eventService";
 
@@ -90,6 +90,7 @@ export async function registerAttendee(input: RegisterInput): Promise<RegisterRe
       attendeeId: attendee.attendeeId,
       status: "PAYMENT_PENDING",
       secureStatusTokenHash: sha256(statusToken),
+      secureStatusTokenEncrypted: encryptStatusToken(statusToken),
       createdAt: now,
       updatedAt: now,
     };
@@ -97,6 +98,29 @@ export async function registerAttendee(input: RegisterInput): Promise<RegisterRe
 
     return { registrationNumber: registration.registrationNumber, statusToken };
   });
+}
+
+export async function ensureStatusToken(registration: RegistrationRecord): Promise<string> {
+  const existing = registration.secureStatusTokenEncrypted
+    ? decryptStatusToken(registration.secureStatusTokenEncrypted)
+    : null;
+
+  if (existing && sha256(existing) === registration.secureStatusTokenHash) {
+    return existing;
+  }
+
+  // Existing registrations created before token recovery was added have only
+  // the hash. Rotate their status token so an authorized admin can recover it.
+  const token = generateSecureCredential(24);
+  await Tables.registrations.update(
+    (r) => r.registrationId === registration.registrationId,
+    {
+      secureStatusTokenHash: sha256(token),
+      secureStatusTokenEncrypted: encryptStatusToken(token),
+      updatedAt: new Date().toISOString(),
+    }
+  );
+  return token;
 }
 
 export async function getRegistrationByStatusToken(token: string): Promise<RegistrationRecord | undefined> {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchAdminRegistrations, RegistrationRow } from "../../services/adminApi";
+import { fetchAdminRegistrations, getAdminStatusLink, RegistrationRow } from "../../services/adminApi";
 import { StatusBadge, Spinner } from "../../components/ui";
 
 const TONE_MAP: Record<string, "pending" | "success" | "danger" | "neutral"> = {
@@ -15,6 +15,24 @@ export default function AdminRegistrationsPage() {
   const [rows, setRows] = useState<RegistrationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [linkBusyId, setLinkBusyId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  async function copyStatusLink(registrationId: string) {
+    setLinkBusyId(registrationId);
+    setLinkError(null);
+    try {
+      const { statusUrl } = await getAdminStatusLink(registrationId);
+      await navigator.clipboard.writeText(statusUrl);
+      setCopiedId(registrationId);
+      setTimeout(() => setCopiedId((id) => (id === registrationId ? null : id)), 1800);
+    } catch (e) {
+      setLinkError(e instanceof Error ? e.message : "Could not create the status link.");
+    } finally {
+      setLinkBusyId(null);
+    }
+  }
 
   useEffect(() => {
     fetchAdminRegistrations()
@@ -45,6 +63,7 @@ export default function AdminRegistrationsPage() {
     <div className="p-8 max-w-6xl">
       <h1 className="font-display text-3xl text-[var(--color-kerala-green)] mb-1">Registrations</h1>
       <p className="text-black/50 mb-6">{rows.length} total</p>
+      {linkError && <p className="mb-4 text-sm text-[var(--color-areca)] bg-[var(--color-areca)]/10 rounded-lg px-4 py-3">{linkError}</p>}
 
       <input
         placeholder="Search by name, registration number, or college ID"
@@ -62,6 +81,7 @@ export default function AdminRegistrationsPage() {
               <th className="px-5 py-3 font-medium">College ID</th>
               <th className="px-5 py-3 font-medium">Department</th>
               <th className="px-5 py-3 font-medium">Status</th>
+              <th className="px-5 py-3 font-medium">Student Link</th>
             </tr>
           </thead>
           <tbody>
@@ -73,6 +93,16 @@ export default function AdminRegistrationsPage() {
                 <td className="px-5 py-3">{r.attendee?.department}</td>
                 <td className="px-5 py-3">
                   <StatusBadge label={r.status.replace(/_/g, " ")} tone={TONE_MAP[r.status] ?? "neutral"} />
+                </td>
+                <td className="px-5 py-3">
+                  <button
+                    type="button"
+                    onClick={() => copyStatusLink(r.registrationId)}
+                    disabled={linkBusyId === r.registrationId}
+                    className="rounded-full border border-[var(--color-kerala-green)] text-[var(--color-kerala-green)] px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                  >
+                    {linkBusyId === r.registrationId ? "Creating…" : copiedId === r.registrationId ? "Copied" : "Copy status link"}
+                  </button>
                 </td>
               </tr>
             ))}
