@@ -1,0 +1,37 @@
+{
+  "name": "onam-registration",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "echo Backend API deployment - no frontend build required",
+    "build:backend": "npm run build --prefix backend",
+    "test": "npm test --prefix backend"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.115.0",
+    "argon2": "^0.41.1",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "google-auth-library": "^9.14.1",
+    "googleapis": "^144.0.0",
+    "helmet": "^7.1.0",
+    "multer": "^2.3.0",
+    "nanoid": "^3.3.7",
+    "qrcode": "^1.5.4",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.7",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/multer": "^1.4.13",
+    "@types/node": "^20.14.15",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.1.9",
+    "wrangler": "^4.129.0"
+  }
+}
