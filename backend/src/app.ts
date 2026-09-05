@@ -15,12 +15,31 @@ export function createApp() {
 
   app.disable("x-powered-by");
   app.use(helmet());
+
+  // Support multiple frontend origins separated by commas.
+  // Example:
+  // https://onam-registration.vercel.app,https://onam.vazhi.me
+  const allowedOrigins = env.FRONTEND_URL
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
   app.use(
     cors({
-      origin: env.FRONTEND_URL,
+      origin: (origin, callback) => {
+        // Allow requests without an Origin header (for example,
+        // server-to-server requests and some development tools).
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+
+        callback(new Error("Not allowed by CORS"));
+      },
       credentials: true,
     })
   );
+
   app.use(express.json({ limit: "2mb" }));
   app.use(cookieParser());
 
@@ -43,7 +62,9 @@ export function createApp() {
       max: 10,
       standardHeaders: true,
       legacyHeaders: false,
-      message: { error: "Too many login attempts. Please try again later." },
+      message: {
+        error: "Too many login attempts. Please try again later.",
+      },
     })
   );
 
