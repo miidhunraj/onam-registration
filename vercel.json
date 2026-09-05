@@ -6,12 +6,13 @@
     },
     "backend": {
       "root": "backend",
+      "framework": "node",
       "entrypoint": "src/app.ts"
     }
   },
   "rewrites": [
     {
-      "source": "/api(/.*)?",
+      "source": "/api/(.*)",
       "destination": {
         "type": "service",
         "service": "backend"
